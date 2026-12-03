@@ -90,8 +90,12 @@ ui_ask() {
 }
 
 ui_ask_secret() {
-  local __var="$1" question="$2" answer
-  printf '  %s?%s %s %s(leave empty to generate one)%s: ' "$C_VIOLET" "$C_RESET" "$question" "$C_GREY" "$C_RESET" >"$TTY"
+  local __var="$1" question="$2" hint="${3-leave empty to generate one}" answer
+  if [[ -n "$hint" ]]; then
+    printf '  %s?%s %s %s(%s)%s: ' "$C_VIOLET" "$C_RESET" "$question" "$C_GREY" "$hint" "$C_RESET" >"$TTY"
+  else
+    printf '  %s?%s %s: ' "$C_VIOLET" "$C_RESET" "$question" >"$TTY"
+  fi
   IFS= read -rs answer <"$TTY" || answer=""
   printf '\n' >"$TTY"
   printf -v "$__var" '%s' "$answer"

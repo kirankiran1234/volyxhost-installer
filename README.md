@@ -74,6 +74,7 @@ Adds Blueprint (if missing), the extensions and the VolyxHost theme to a panel y
 | `bash install.sh --restore` | Put the panel back from a backup made by option 2 (database restore is optional) |
 | `bash install.sh --dry-run` | Show every step without changing anything |
 | `--extensions <file>` | Use an extension bundle from another path |
+| `--ext-repo <owner/repo>` | Download the extension bundle from a private GitHub repo (prompts for a token, hidden) |
 | `--panel-dir <path>` | Panel not in `/var/www/pterodactyl` |
 | `--yes` | Answer "yes" to the confirmations |
 
@@ -89,7 +90,7 @@ bash /opt/volyxhost-installer/tools/export-extensions.sh
 # → /root/volyxhost-extensions.tar.gz
 ```
 
-Copy that file to the new server's `/root/` (or into this folder's `extensions/`), then run the installer. The bundle contains:
+Copy that file to the new server's `/root/` (or into this folder's `extensions/`), or push it to a private GitHub repo and pass `--ext-repo <owner/repo>`, then run the installer. The bundle contains:
 
 * the `.blueprint` archives of the extensions you own,
 * VolyxHost's changes to those extensions (sidebar, login page, plugin and player managers, …),

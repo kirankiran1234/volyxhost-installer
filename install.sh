@@ -6,7 +6,7 @@
 #   bash install.sh                 interactive menu
 #   bash install.sh --full          option 1        bash install.sh --theme     option 2
 #   bash install.sh --toggle        theme on/off    bash install.sh --restore   undo option 2 from a backup
-#   Extra flags: --extensions <file.tar.gz|folder>  --panel-dir <path>  --yes  --dry-run
+#   Extra flags: --extensions <file.tar.gz|folder>  --ext-repo <owner/repo>  --panel-dir <path>  --yes  --dry-run
 
 set -u
 export LC_ALL=C.UTF-8 LANG=C.UTF-8
@@ -39,6 +39,7 @@ fi
 
 ACTION=""
 EXT_SOURCE=""
+EXT_REPO="${EXT_REPO:-}"
 VOLYX_YES=0
 VOLYX_DRY_RUN=0
 ADMIN_PASS_GENERATED=0
@@ -58,6 +59,7 @@ while [[ $# -gt 0 ]]; do
     --toggle) ACTION=toggle ;;
     --restore) ACTION=restore ;;
     --extensions) EXT_SOURCE="${2:-}"; shift ;;
+    --ext-repo) [[ -n "${2:-}" ]] || die "--ext-repo requires owner/repo or URL."; EXT_REPO="$2"; shift ;;
     --panel-dir) PANEL_DIR="${2:-}"; shift ;;
     --yes|-y) VOLYX_YES=1 ;;
     --dry-run) VOLYX_DRY_RUN=1 ;;
@@ -97,6 +99,11 @@ check_row() {
 
 preflight() {
   local mode="$1" ram disk missing count
+  # Fetch --ext-repo before drawing the System check box so any token prompt sits outside the box.
+  if [[ -n "$EXT_REPO" && -z "$EXT_SOURCE" ]]; then
+    locate_bundle || true
+    echo
+  fi
   detect_os
   ram=$(awk '/MemTotal/ {printf "%.1f", $2/1048576}' /proc/meminfo)
   disk=$(df -Pk / | awk 'NR==2 {printf "%.0f", $4/1048576}')

@@ -3,13 +3,109 @@
 
 BUNDLE_DIR=""
 BUNDLE_TMP=""
+EXT_REPO_TRIED=0
 
 # ---------------------------------------------------------------- extension bundle
 
-# Finds the extension bundle made by tools/export-extensions.sh (a .tar.gz) or a folder
-# of .blueprint files, and unpacks it into BUNDLE_DIR (archives/, overrides/, root/, settings.sql).
+# Downloads the extension bundle from a private (or public) GitHub repository via GIT_ASKPASS
+# so the token never appears in process args, logs, or .git/config.
+fetch_ext_repo() {
+  local spec="$EXT_REPO" repo branch="" url token="${VOLYX_EXT_TOKEN:-${EXT_TOKEN:-}}"
+  [[ -n "$spec" ]] || return 1
+  if [[ "$spec" == *@* && "$spec" != git@* ]]; then
+    branch="${spec##*@}"
+    spec="${spec%@*}"
+  fi
+  if [[ "$spec" =~ ^(https?|file):// ]]; then
+    url="$spec"
+    repo="${spec#https://github.com/}"
+    repo="${repo%.git}"
+  else
+    repo="${spec%.git}"
+    url="https://github.com/${repo}.git"
+  fi
+
+  command -v git >/dev/null 2>&1 || {
+    ui_warn "git is required to download --ext-repo."
+    return 1
+  }
+  if [[ -z "$token" ]]; then
+    ui_ask_secret token "GitHub token for $repo" "input hidden"
+  fi
+
+  BUNDLE_TMP="$(mktemp -d /tmp/volyx-bundle.XXXXXX)"
+  local clone_dir="$BUNDLE_TMP/repo" askpass="$BUNDLE_TMP/askpass.sh"
+  local git_args=(clone -q --depth 1)
+  [[ -n "$branch" ]] && git_args+=(-b "$branch")
+  git_args+=("$url" "$clone_dir")
+
+  ui_info "Downloading extension bundle from $repo..."
+  local clone_err="" rc=0
+  if [[ -n "$token" ]]; then
+    cat >"$askpass" <<'SH'
+#!/usr/bin/env bash
+case "$1" in
+  *Username*) printf '%s\n' "x-access-token" ;;
+  *) printf '%s\n' "${VOLYX_GH_TOKEN:-}" ;;
+esac
+SH
+    chmod 700 "$askpass"
+    clone_err="$(GIT_TERMINAL_PROMPT=0 GIT_ASKPASS="$askpass" VOLYX_GH_TOKEN="$token" git "${git_args[@]}" 2>&1)" || rc=$?
+    rm -f "$askpass"
+  else
+    clone_err="$(GIT_TERMINAL_PROMPT=0 git "${git_args[@]}" 2>&1)" || rc=$?
+  fi
+  unset token
+  if (( rc != 0 )); then
+    ui_warn "Could not download $repo: ${clone_err%%$'\n'*}"
+    log "ext-repo clone failed ($repo): $clone_err"
+    rm -rf -- "$BUNDLE_TMP"
+    BUNDLE_TMP=""
+    return 1
+  fi
+  rm -rf -- "$clone_dir/.git"
+
+  local tarball=""
+  tarball="$(find "$clone_dir" -maxdepth 2 -type f -name '*.tar.gz' | head -n1)"
+  if [[ -n "$tarball" ]]; then
+    BUNDLE_DIR="$BUNDLE_TMP/unpacked"
+    mkdir -p "$BUNDLE_DIR"
+    tar -xzf "$tarball" -C "$BUNDLE_DIR" || { rm -rf -- "$BUNDLE_TMP"; BUNDLE_TMP=""; BUNDLE_DIR=""; return 1; }
+    local top
+    top="$(find "$BUNDLE_DIR" -mindepth 1 -maxdepth 1 -type d | head -n1)"
+    [[ -n "$top" && -d "$top/archives" ]] && BUNDLE_DIR="$top"
+    rm -rf -- "$clone_dir"
+  elif [[ -d "$clone_dir/archives" ]]; then
+    BUNDLE_DIR="$clone_dir"
+  elif compgen -G "$clone_dir/*.blueprint" >/dev/null; then
+    BUNDLE_DIR="$BUNDLE_TMP/unpacked"
+    mkdir -p "$BUNDLE_DIR/archives"
+    cp -a "$clone_dir"/*.blueprint "$BUNDLE_DIR/archives/"
+    rm -rf -- "$clone_dir"
+  else
+    ui_warn "No extension bundle (.tar.gz or archives/) found in $repo."
+    rm -rf -- "$BUNDLE_TMP"
+    BUNDLE_TMP=""
+    return 1
+  fi
+  BUNDLE_SOURCE="$repo"
+  ui_ok "Extension bundle downloaded from $repo"
+  return 0
+}
+
+# Finds the extension bundle made by tools/export-extensions.sh (a .tar.gz), a folder
+# of .blueprint files, or --ext-repo, and unpacks it into BUNDLE_DIR (archives/, overrides/, root/, settings.sql).
 locate_bundle() {
+  if [[ -n "$BUNDLE_DIR" && -d "$BUNDLE_DIR/archives" ]]; then
+    return 0
+  fi
   local src="${EXT_SOURCE:-}" candidates=() c
+  if [[ -z "$src" && -n "${EXT_REPO:-}" ]]; then
+    (( EXT_REPO_TRIED )) && return 1
+    EXT_REPO_TRIED=1
+    fetch_ext_repo
+    return $?
+  fi
   if [[ -z "$src" ]]; then
     candidates=("$REPO_DIR"/extensions/*.tar.gz /root/volyxhost-extensions*.tar.gz "$REPO_DIR/extensions")
     for c in "${candidates[@]}"; do
