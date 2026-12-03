@@ -17,14 +17,14 @@
 On the server, as **root**:
 
 ```bash
-git clone https://github.com/YOUR-GITHUB-NAME/volyxhost-installer.git /opt/volyxhost-installer
+git clone https://github.com/kirankiran1234/volyxhost-installer.git /opt/volyxhost-installer
 bash /opt/volyxhost-installer/install.sh
 ```
 
 Or in one line (public repository):
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/YOUR-GITHUB-NAME/volyxhost-installer/main/install.sh)
+bash <(curl -fsSL https://raw.githubusercontent.com/kirankiran1234/volyxhost-installer/main/install.sh)
 ```
 
 You get a menu:

@@ -12,7 +12,7 @@ set -u
 export LC_ALL=C.UTF-8 LANG=C.UTF-8
 
 # Where the repository lives (used when the script is piped from curl).
-VOLYX_REPO_URL="${VOLYX_REPO_URL:-https://github.com/YOUR-GITHUB-NAME/volyxhost-installer.git}"
+VOLYX_REPO_URL="${VOLYX_REPO_URL:-https://github.com/kirankiran1234/volyxhost-installer.git}"
 VOLYX_REPO_BRANCH="${VOLYX_REPO_BRANCH:-main}"
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)"
