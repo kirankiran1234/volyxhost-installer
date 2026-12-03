@@ -1,0 +1,67 @@
+.manager_actions {
+    @apply grid grid-cols-2 sm:grid-cols-3 w-full gap-4 mb-4;
+
+    & button {
+        @apply w-full first:col-span-2 sm:first:col-span-1;
+    }
+
+    @screen md {
+        @apply flex flex-1 justify-end mb-0;
+
+        & button {
+            @apply w-auto;
+        }
+    }
+}
+
+.file_row {
+    @apply flex items-center cursor-pointer bg-neutral-700 rounded-sm mb-px text-sm no-underline;
+    @apply hover:text-neutral-100 hover:bg-neutral-600;
+
+    & > .details {
+        @apply flex flex-1 items-center text-neutral-300 no-underline px-4 py-2 overflow-hidden truncate;
+
+        &:not(a) {
+            @apply cursor-default;
+        }
+    }
+}
+
+.bin_usage {
+    @apply bg-neutral-700 rounded p-4 mb-4;
+}
+
+.bin_bar {
+    @apply w-full h-2 rounded-full bg-neutral-900 overflow-hidden;
+}
+
+.bin_bar_fill {
+    @apply h-full rounded-full bg-cyan-500 transition-all duration-300;
+
+    &.warning {
+        @apply bg-yellow-500;
+    }
+
+    &.danger {
+        @apply bg-red-500;
+    }
+}
+
+.bin_list {
+    @apply overflow-y-auto;
+    max-height: 22rem;
+}
+
+.bin_row {
+    @apply flex items-center bg-neutral-700 rounded-sm mb-px px-4 py-2;
+    @apply hover:bg-neutral-600;
+}
+
+.bin_action {
+    @apply flex-none ml-2 p-2 rounded text-neutral-300 transition-colors duration-100;
+    @apply hover:text-neutral-50 hover:bg-neutral-500;
+
+    &.danger {
+        @apply hover:text-red-100 hover:bg-red-600;
+    }
+}

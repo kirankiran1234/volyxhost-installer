@@ -1,0 +1,5 @@
+# Your private extension bundle (paid third-party extensions) never goes into git.
+extensions/*
+!extensions/README.md
+*.tar.gz
+*.log
