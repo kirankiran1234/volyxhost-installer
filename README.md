@@ -75,6 +75,7 @@ Adds Blueprint (if missing), the extensions and the VolyxHost theme to a panel y
 | `bash install.sh --dry-run` | Show every step without changing anything |
 | `--extensions <file>` | Use an extension bundle from another path |
 | `--ext-repo <owner/repo>` | Download the extension bundle from a private GitHub repo (prompts for a token, hidden) |
+| `--free-panel` | Use the VolyxHost Free Panel logo & watermark (can also be run alone on an existing panel) |
 | `--panel-dir <path>` | Panel not in `/var/www/pterodactyl` |
 | `--yes` | Answer "yes" to the confirmations |
 

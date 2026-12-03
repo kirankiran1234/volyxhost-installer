@@ -249,11 +249,47 @@ extensions_overrides() {
 
 # ---------------------------------------------------------------- theme
 
-theme_files() { cp -a "$REPO_DIR/payload/overlay/." "$PANEL_DIR/"; }
+theme_files() {
+  cp -a "$REPO_DIR/payload/overlay/." "$PANEL_DIR/"
+  [[ "${FREE_PANEL:-0}" == "1" ]] && apply_free_panel_logo
+  return 0
+}
+
+apply_free_panel_logo() {
+  local src="$REPO_DIR/payload/free-panel"
+  [[ -f "$src/volyxhost-logo.svg" && -f "$src/volyxhost-watermark.svg" ]] || return 1
+  cp -f "$src/volyxhost-logo.svg" "$PANEL_DIR/public/themes/bisect/volyxhost-logo.svg"
+  cp -f "$src/volyxhost-watermark.svg" "$PANEL_DIR/public/themes/bisect/volyxhost-watermark.svg"
+  local blade="$PANEL_DIR/resources/views/blueprint/dashboard/wrappers/aabisect.blade.php"
+  local css="$PANEL_DIR/public/themes/bisect/bisect.css"
+  [[ -f "$blade" ]] && sed -i "s|/themes/bisect/volyxhost-logo\.svg[^']*'|/themes/bisect/volyxhost-logo.svg?v=fp'|g" "$blade"
+  [[ -f "$css" ]] && sed -i 's|volyxhost-watermark\.svg[^"]*|volyxhost-watermark.svg?v=fp|g' "$css"
+  fix_ownership
+}
+
+apply_free_panel_db() {
+  local logo_url="/themes/bisect/volyxhost-logo.svg?v=fp"
+  local ser="s:${#logo_url}:\"${logo_url}\";"
+  panel_mysql -e "
+    INSERT INTO settings (\`key\`, \`value\`) VALUES
+      ('nebula::auth_customlogo', '${ser}'),
+      ('nebula::sidebar_customlogo', '${ser}')
+    ON DUPLICATE KEY UPDATE \`value\` = VALUES(\`value\`);"
+}
+
+apply_free_panel_finalize() {
+  apply_free_panel_db
+  cd "$PANEL_DIR" || return 1
+  php artisan optimize:clear || php artisan view:clear
+  fix_ownership
+}
 
 theme_settings() {
-  [[ -f "$BUNDLE_DIR/settings.sql" ]] || return 0
-  panel_mysql <"$BUNDLE_DIR/settings.sql"
+  if [[ -f "$BUNDLE_DIR/settings.sql" ]]; then
+    panel_mysql <"$BUNDLE_DIR/settings.sql"
+  fi
+  [[ "${FREE_PANEL:-0}" == "1" ]] && apply_free_panel_db
+  return 0
 }
 
 theme_finalize() {

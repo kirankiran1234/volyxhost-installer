@@ -6,7 +6,7 @@
 #   bash install.sh                 interactive menu
 #   bash install.sh --full          option 1        bash install.sh --theme     option 2
 #   bash install.sh --toggle        theme on/off    bash install.sh --restore   undo option 2 from a backup
-#   Extra flags: --extensions <file.tar.gz|folder>  --ext-repo <owner/repo>  --panel-dir <path>  --yes  --dry-run
+#   Extra flags: --extensions <file.tar.gz|folder>  --ext-repo <owner/repo>  --free-panel  --panel-dir <path>  --yes  --dry-run
 
 set -u
 export LC_ALL=C.UTF-8 LANG=C.UTF-8
@@ -40,6 +40,7 @@ fi
 ACTION=""
 EXT_SOURCE=""
 EXT_REPO="${EXT_REPO:-}"
+FREE_PANEL="${FREE_PANEL:-0}"
 VOLYX_YES=0
 VOLYX_DRY_RUN=0
 ADMIN_PASS_GENERATED=0
@@ -60,6 +61,7 @@ while [[ $# -gt 0 ]]; do
     --restore) ACTION=restore ;;
     --extensions) EXT_SOURCE="${2:-}"; shift ;;
     --ext-repo) [[ -n "${2:-}" ]] || die "--ext-repo requires owner/repo or URL."; EXT_REPO="$2"; shift ;;
+    --free-panel) FREE_PANEL=1 ;;
     --panel-dir) PANEL_DIR="${2:-}"; shift ;;
     --yes|-y) VOLYX_YES=1 ;;
     --dry-run) VOLYX_DRY_RUN=1 ;;
@@ -242,6 +244,17 @@ flow_theme() {
   summary_card "VolyxHost theme installed"
 }
 
+flow_free_panel() {
+  require_root
+  panel_installed || die "No panel found at $PANEL_DIR."
+  [[ -d "$PANEL_DIR/public/themes/bisect" ]] || die "The VolyxHost theme isn't installed on this panel."
+  ui_section "Applying VolyxHost Free Panel branding"
+  ui_steps 2
+  must_step "Installing the Free Panel logo and watermark" apply_free_panel_logo
+  must_step "Updating login logo and clearing view cache" apply_free_panel_finalize
+  ui_ok "Free Panel branding applied. Refresh your browser (Ctrl+F5) to view."
+}
+
 flow_toggle() {
   require_root
   panel_installed || die "No panel found at $PANEL_DIR."
@@ -320,6 +333,7 @@ menu() {
   esac
 }
 
+[[ -z "$ACTION" && "$FREE_PANEL" == "1" ]] && ACTION=free-panel
 [[ -z "$ACTION" ]] && menu
 [[ "$VOLYX_DRY_RUN" == "1" ]] && ui_warn "Dry run: steps are listed, nothing is changed."
 case "$ACTION" in
@@ -327,4 +341,5 @@ case "$ACTION" in
   theme) flow_theme ;;
   toggle) flow_toggle ;;
   restore) flow_restore ;;
+  free-panel) flow_free_panel ;;
 esac
