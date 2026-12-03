@@ -21,7 +21,8 @@ if [[ ! -f "$REPO_DIR/lib/ui.sh" ]]; then
   [[ $EUID -eq 0 ]] || { echo "Run as root."; exit 1; }
   command -v git >/dev/null 2>&1 || { apt-get update -q && apt-get install -y -q git; }
   rm -rf /opt/volyxhost-installer
-  git clone --depth 1 -b "$VOLYX_REPO_BRANCH" "$VOLYX_REPO_URL" /opt/volyxhost-installer || { echo "Could not download $VOLYX_REPO_URL"; exit 1; }
+  echo "Downloading the VolyxHost installer..."
+  git clone -q --depth 1 -b "$VOLYX_REPO_BRANCH" "$VOLYX_REPO_URL" /opt/volyxhost-installer || { echo "Could not download $VOLYX_REPO_URL"; exit 1; }
   exec bash /opt/volyxhost-installer/install.sh "$@" </dev/tty
 fi
 
