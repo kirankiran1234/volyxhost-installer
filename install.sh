@@ -39,8 +39,8 @@ fi
 
 ACTION=""
 EXT_SOURCE=""
-ASSUME_YES=0
-DRY_RUN=0
+VOLYX_YES=0
+VOLYX_DRY_RUN=0
 ADMIN_PASS_GENERATED=0
 WINGS_READY=0
 INSTALL_WINGS=0
@@ -59,15 +59,16 @@ while [[ $# -gt 0 ]]; do
     --restore) ACTION=restore ;;
     --extensions) EXT_SOURCE="${2:-}"; shift ;;
     --panel-dir) PANEL_DIR="${2:-}"; shift ;;
-    --yes|-y) ASSUME_YES=1 ;;
-    --dry-run) DRY_RUN=1 ;;
+    --yes|-y) VOLYX_YES=1 ;;
+    --dry-run) VOLYX_DRY_RUN=1 ;;
     -h|--help) usage ;;
     *) echo "Unknown option: $1 (see --help)"; exit 1 ;;
   esac
   shift
 done
 
-export ASSUME_YES DRY_RUN
+# Never export these: other installers (Docker's) read a variable called DRY_RUN.
+unset DRY_RUN
 mkdir -p "$(dirname "$LOG_FILE")" 2>/dev/null
 touch "$LOG_FILE" 2>/dev/null || LOG_FILE="/tmp/volyxhost-installer.log"
 log "---- installer started (${ACTION:-menu}) ----"
@@ -151,7 +152,7 @@ save_credentials() {
 
 summary_card() {
   local title="$1"
-  [[ "$DRY_RUN" == "1" ]] && title="Dry run · $title"
+  [[ "$VOLYX_DRY_RUN" == "1" ]] && title="Dry run · $title"
   echo
   ui_box_top "$title"
   [[ -n "${PANEL_URL:-}" ]] && ui_box_line "Panel     $PANEL_URL" "${C_GREY}Panel    ${C_RESET} ${C_CYAN}${C_BOLD}$PANEL_URL${C_RESET}"
@@ -166,6 +167,8 @@ summary_card() {
   if [[ "$INSTALL_WINGS" == "1" ]]; then
     if [[ "$WINGS_READY" == "1" ]]; then ui_box_line "Wings     running, node \"Local node\", ports 25565-25575" "${C_GREY}Wings    ${C_RESET} ${C_GREEN}running${C_RESET}, node \"Local node\", ports 25565-25575"
     else ui_box_line "Wings     installed, connect it in Admin → Nodes" "${C_GREY}Wings    ${C_RESET} ${C_AMBER}installed, connect it in Admin → Nodes${C_RESET}"; fi
+    ui_box_line "Firewall  open TCP 8080, 2022 and TCP+UDP 25565-25575" "${C_GREY}Firewall ${C_RESET} open TCP ${C_BOLD}8080, 2022${C_RESET} and TCP+UDP ${C_BOLD}25565-25575${C_RESET}"
+    ui_box_line "          (cloud servers: in the provider's firewall too)" "          ${C_GREY}(cloud servers: in the provider's firewall too)${C_RESET}"
   fi
   ui_box_sep
   ui_box_line "Theme on/off   bash $REPO_DIR/install.sh --toggle"
@@ -189,9 +192,9 @@ flow_full() {
   ui_confirm "Start the full install on this server?" y || exit 0
 
   install_panel
+  # Write the login down right away, so a later failing step can't lose it (never during a dry run).
+  if [[ -n "${ADMIN_USER:-}" && "$VOLYX_DRY_RUN" != "1" ]]; then CRED_FILE="$(save_credentials)"; fi
   [[ "$INSTALL_WINGS" == "1" ]] && install_wings
-  # Only a newly created admin account is written down (never during a dry run).
-  if [[ -n "${ADMIN_USER:-}" && "$DRY_RUN" != "1" ]]; then CRED_FILE="$(save_credentials)"; fi
 
   if extensions_ready; then
     apply_theme
@@ -236,7 +239,7 @@ flow_toggle() {
   require_root
   panel_installed || die "No panel found at $PANEL_DIR."
   [[ -f "$PANEL_DIR/resources/views/blueprint/dashboard/wrappers/aabisect.blade.php" ]] || die "The VolyxHost theme isn't installed on this panel."
-  if [[ "$DRY_RUN" == "1" ]]; then
+  if [[ "$VOLYX_DRY_RUN" == "1" ]]; then
     if [[ -f "$PANEL_DIR/$THEME_FLAG" ]]; then ui_info "Dry run: the theme is ON and would be switched off."; else ui_info "Dry run: the theme is OFF and would be switched on."; fi
     return 0
   fi
@@ -267,7 +270,7 @@ flow_restore() {
   ui_ask choice "Restore which backup?" "1"
   if ! [[ "$choice" =~ ^[0-9]+$ ]] || (( choice < 1 || choice > ${#list[@]} )); then die "Invalid choice."; fi
   local backup="${list[$((choice - 1))]}"
-  if [[ "$DRY_RUN" == "1" ]]; then ui_info "Dry run: would restore the panel files from $(basename "$backup")."; return 0; fi
+  if [[ "$VOLYX_DRY_RUN" == "1" ]]; then ui_info "Dry run: would restore the panel files from $(basename "$backup")."; return 0; fi
   ui_warn "This puts the panel files back exactly as they were in $(basename "$backup")."
   ui_confirm "Restore the panel files?" n || exit 0
   ui_steps 2
@@ -311,7 +314,7 @@ menu() {
 }
 
 [[ -z "$ACTION" ]] && menu
-[[ "$DRY_RUN" == "1" ]] && ui_warn "Dry run: steps are listed, nothing is changed."
+[[ "$VOLYX_DRY_RUN" == "1" ]] && ui_warn "Dry run: steps are listed, nothing is changed."
 case "$ACTION" in
   full) flow_full ;;
   theme) flow_theme ;;

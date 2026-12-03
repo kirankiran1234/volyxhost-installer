@@ -56,8 +56,9 @@ missing_extensions() {
 print_missing_help() {
   ui_box_top "Extension bundle needed"
   ui_box_line "The VolyxHost theme is built on these Blueprint extensions:"
-  ui_box_line "  ${REQUIRED_EXTENSIONS[*]:0:7}"
-  ui_box_line "  ${REQUIRED_EXTENSIONS[*]:7}"
+  ui_box_line "  ${REQUIRED_EXTENSIONS[*]:0:4}"
+  ui_box_line "  ${REQUIRED_EXTENSIONS[*]:4:4}"
+  ui_box_line "  ${REQUIRED_EXTENSIONS[*]:8:5}"
   ui_box_line ""
   ui_box_line "They are paid/third-party, so they are not stored on GitHub."
   ui_box_line "On your current VolyxHost panel run:"
@@ -206,7 +207,7 @@ apply_theme() {
   must_step "Database migrations and caches" theme_finalize
   must_step "Building the panel frontend (takes a few minutes)" theme_build
   must_step "Restarting the panel services" restart_services
-  if [[ "${DRY_RUN:-0}" == "1" ]]; then ui_ok "Dry run finished: nothing was changed."; else ui_ok "The VolyxHost theme is live."; fi
+  if [[ "${VOLYX_DRY_RUN:-0}" == "1" ]]; then ui_ok "Dry run finished: nothing was changed."; else ui_ok "The VolyxHost theme is live."; fi
 }
 
 # ---------------------------------------------------------------- backups

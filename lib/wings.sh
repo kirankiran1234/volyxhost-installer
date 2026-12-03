@@ -3,9 +3,12 @@
 
 wings_docker() {
   if ! command -v docker >/dev/null 2>&1; then
-    curl -fsSL https://get.docker.com/ | CHANNEL=stable bash
+    curl -fsSL https://get.docker.com/ -o /tmp/get-docker.sh
+    env -u DRY_RUN CHANNEL=stable sh /tmp/get-docker.sh
+    rm -f /tmp/get-docker.sh
   fi
   systemctl enable --now docker
+  docker info >/dev/null
 }
 
 wings_binary() {
@@ -64,12 +67,17 @@ wings_node() {
   [[ -n "$node_id" ]] || return 1
   php artisan p:node:configuration "$node_id" --format=yaml >/etc/pterodactyl/config.yml
 
-  # Game ports 25565-25575 on this machine's public IP.
-  local port
+  # Game ports 25565-25575. On cloud servers (GCP, AWS, Oracle...) the public IP is not on a network
+  # interface, so Docker can't bind it: use 0.0.0.0 there and show the public IP as the alias.
+  local port alloc_ip="$public_ip" alias_sql="NULL"
+  if ! ip -4 -o addr show | awk '{print $4}' | cut -d/ -f1 | grep -qx "$public_ip"; then
+    alloc_ip="0.0.0.0"
+    alias_sql="'${public_ip}'"
+  fi
   for port in $(seq 25565 25575); do
-    panel_mysql -e "INSERT INTO allocations (node_id, ip, port, created_at, updated_at)
-      SELECT ${node_id}, '${public_ip}', ${port}, NOW(), NOW() FROM DUAL
-      WHERE NOT EXISTS (SELECT 1 FROM allocations WHERE node_id=${node_id} AND ip='${public_ip}' AND port=${port})"
+    panel_mysql -e "INSERT INTO allocations (node_id, ip, ip_alias, port, created_at, updated_at)
+      SELECT ${node_id}, '${alloc_ip}', ${alias_sql}, ${port}, NOW(), NOW() FROM DUAL
+      WHERE NOT EXISTS (SELECT 1 FROM allocations WHERE node_id=${node_id} AND port=${port})"
   done
   systemctl enable --now wings
 }

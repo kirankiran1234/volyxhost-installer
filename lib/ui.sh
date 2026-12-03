@@ -101,7 +101,7 @@ ui_confirm() {
   # ui_confirm "Question" [default y|n]
   local question="$1" def="${2:-y}" answer hint="Y/n"
   [[ "$def" == "n" ]] && hint="y/N"
-  if [[ "${ASSUME_YES:-0}" == "1" ]]; then return 0; fi
+  if [[ "${VOLYX_YES:-0}" == "1" ]]; then return 0; fi
   printf '  %s?%s %s %s[%s]%s ' "$C_VIOLET" "$C_RESET" "$question" "$C_GREY" "$hint" "$C_RESET" >"$TTY"
   IFS= read -r answer <"$TTY" || answer=""
   answer="${answer:-$def}"
@@ -118,13 +118,13 @@ run_step() {
   local counter=""
   (( STEP_TOTAL > 0 )) && counter="$(printf '%s[%2d/%d]%s ' "$C_GREY" "$STEP_NOW" "$STEP_TOTAL" "$C_RESET")"
   log "==> STEP: $label"
-  if [[ "${DRY_RUN:-0}" == "1" ]]; then
+  if [[ "${VOLYX_DRY_RUN:-0}" == "1" ]]; then
     printf '  %s%s○%s %s %s(dry run: %s)%s\n' "$counter" "$C_ACCENT" "$C_RESET" "$label" "$C_GREY" "$*" "$C_RESET"
     return 0
   fi
   local start=$SECONDS
   # Each step stops at its first failing command.
-  ( set -Eeo pipefail; "$@" ) >>"$LOG_FILE" 2>&1 &
+  ( set -Eeo pipefail; unset DRY_RUN; "$@" ) >>"$LOG_FILE" 2>&1 &
   local pid=$! frames='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏' i=0
   if [[ -t 1 ]]; then
     while kill -0 "$pid" 2>/dev/null; do

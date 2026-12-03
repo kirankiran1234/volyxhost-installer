@@ -167,12 +167,42 @@ panel_ssl() {
   certbot --nginx --non-interactive --agree-tos --redirect -m "$ADMIN_EMAIL" -d "$FQDN"
 }
 
+panel_reset_admin() {
+  cd "$PANEL_DIR" || return 1
+  local out
+  # shellcheck disable=SC2016  # PHP code: the $ signs are PHP variables, not shell ones.
+  out="$(VX_USER="$ADMIN_USER" VX_PASS="$ADMIN_PASS" php artisan tinker --execute='
+    $u = \Pterodactyl\Models\User::where("username", getenv("VX_USER"))->orWhere("email", getenv("VX_USER"))->firstOrFail();
+    $u->password = \Illuminate\Support\Facades\Hash::make(getenv("VX_PASS"));
+    $u->save();
+    echo "Password updated for " . $u->username . PHP_EOL;' 2>&1)"
+  echo "$out"
+  # Tinker exits 0 even when the user isn't found, so check for the success line.
+  grep -q "Password updated for" <<<"$out"
+}
+
 # Full panel install. Sets PANEL_URL.
 install_panel() {
   if panel_installed; then
     ui_warn "A panel already exists at $PANEL_DIR (version $(panel_version))."
     ui_confirm "Skip the panel install and keep the existing one?" y || die "Stopped so the existing panel isn't overwritten."
     PANEL_URL="$(env_value APP_URL)"
+    FQDN="${PANEL_URL#*://}"
+    FQDN="${FQDN%%/*}"
+    USE_SSL=0
+    [[ "$PANEL_URL" == https://* ]] && USE_SSL=1
+    # A first run that stopped early may not have shown the generated admin password.
+    if [[ ! -s /root/volyxhost-panel.txt ]] && ui_confirm "Set a new password for a panel admin now? (needed if the first run stopped before showing it)" y; then
+      ui_ask ADMIN_USER "Admin username or email" "admin"
+      ui_ask_secret ADMIN_PASS "New password"
+      if [[ -z "$ADMIN_PASS" ]]; then ADMIN_PASS="$(random_password 16)"; ADMIN_PASS_GENERATED=1; fi
+      ui_steps 1
+      must_step "Setting the new admin password" panel_reset_admin
+      ADMIN_EMAIL="${ADMIN_EMAIL:-unchanged}"
+    fi
+    if [[ ! -f /etc/pterodactyl/config.yml ]] && ui_confirm "Also install Wings (runs game servers) on this machine?" y; then
+      INSTALL_WINGS=1
+    fi
     return 0
   fi
   panel_collect_answers
@@ -180,7 +210,7 @@ install_panel() {
   [[ "$USE_SSL" == "1" ]] && PANEL_URL="https://${FQDN}"
 
   ui_section "Installing Pterodactyl ${PANEL_VERSION}"
-  ui_steps 9
+  ui_steps $(( 9 + USE_SSL ))
   must_step "Adding the PHP ${PHP_VERSION} package source" panel_add_php_repo
   must_step "Installing PHP, MariaDB, Redis and Nginx" panel_install_packages
   must_step "Installing Composer" panel_install_composer
