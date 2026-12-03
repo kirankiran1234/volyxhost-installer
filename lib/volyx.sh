@@ -256,20 +256,23 @@ theme_files() {
 }
 
 apply_free_panel_logo() {
-  local src="$REPO_DIR/payload/free-panel"
+  local src="$REPO_DIR/payload/free-panel" ver
   [[ -f "$src/volyxhost-logo.svg" && -f "$src/volyxhost-watermark.svg" ]] || return 1
   cp -f "$src/volyxhost-logo.svg" "$PANEL_DIR/public/themes/bisect/volyxhost-logo.svg"
   cp -f "$src/volyxhost-watermark.svg" "$PANEL_DIR/public/themes/bisect/volyxhost-watermark.svg"
+  ver="fp-$(md5sum "$src/volyxhost-logo.svg" | cut -c1-6)"
   local blade="$PANEL_DIR/resources/views/blueprint/dashboard/wrappers/aabisect.blade.php"
   local css="$PANEL_DIR/public/themes/bisect/bisect.css"
-  [[ -f "$blade" ]] && sed -i "s|/themes/bisect/volyxhost-logo\.svg[^']*'|/themes/bisect/volyxhost-logo.svg?v=fp'|g" "$blade"
-  [[ -f "$css" ]] && sed -i 's|volyxhost-watermark\.svg[^"]*|volyxhost-watermark.svg?v=fp|g' "$css"
+  [[ -f "$blade" ]] && sed -i "s|/themes/bisect/volyxhost-logo\.svg[^']*'|/themes/bisect/volyxhost-logo.svg?v=${ver}'|g" "$blade"
+  [[ -f "$css" ]] && sed -i "s|volyxhost-watermark\.svg[^\"]*|volyxhost-watermark.svg?v=${ver}|g" "$css"
   fix_ownership
 }
 
 apply_free_panel_db() {
-  local logo_url="/themes/bisect/volyxhost-logo.svg?v=fp"
-  local ser="s:${#logo_url}:\"${logo_url}\";"
+  local ver logo_url ser
+  ver="fp-$(md5sum "$REPO_DIR/payload/free-panel/volyxhost-logo.svg" | cut -c1-6)"
+  logo_url="/themes/bisect/volyxhost-logo.svg?v=${ver}"
+  ser="s:${#logo_url}:\"${logo_url}\";"
   panel_mysql -e "
     INSERT INTO settings (\`key\`, \`value\`) VALUES
       ('nebula::auth_customlogo', '${ser}'),
